@@ -3,19 +3,17 @@ services:
     name: cognee-memory-app
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # Cognee needs ~1GB RAM and a persistent disk (disks are not available on the free plan).
-    plan: starter
+    # FREE plan: 512MB RAM, sleeps after ~15 min idle, and NO persistent disk,
+    # so stored data is lost on every restart/redeploy. Fine for a demo.
+    # For real use, switch to `plan: starter` and add a `disk:` mounted at /data.
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: cognee-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
-      # Keep Cognee's databases on the persistent disk
+      # Ephemeral storage on the free plan
       - key: DATA_ROOT_DIRECTORY
-        value: /data/cognee/data
+        value: /tmp/cognee/data
       - key: SYSTEM_ROOT_DIRECTORY
-        value: /data/cognee/system
+        value: /tmp/cognee/system
       - key: LLM_PROVIDER
         value: openai
       - key: LLM_MODEL

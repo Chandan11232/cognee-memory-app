@@ -95,6 +95,19 @@ async def forget(req: ForgetRequest):
     return await client.forget(dataset_name=req.dataset_name)
 
 
+# Production: serve the built frontend and expose the API under /api
+# (the frontend calls /api/*, same as the Vite dev proxy). Local dev keeps using `app:app`.
+_dist = os.getenv("FRONTEND_DIST")
+if _dist and os.path.isdir(_dist):
+    from fastapi.staticfiles import StaticFiles
+
+    main = FastAPI(title="Cognee Memory Hub")
+    main.mount("/api", app)
+    main.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")
+else:
+    main = app
+
+
 if __name__ == "__main__":
     import uvicorn
 

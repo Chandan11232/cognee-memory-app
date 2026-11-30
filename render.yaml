@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: cognee-memory-app
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Cognee needs ~1GB RAM and a persistent disk (disks are not available on the free plan).
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: cognee-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      # Keep Cognee's databases on the persistent disk
+      - key: DATA_ROOT_DIRECTORY
+        value: /data/cognee/data
+      - key: SYSTEM_ROOT_DIRECTORY
+        value: /data/cognee/system
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_MODEL
+        value: openai/openai/gpt-oss-20b
+      - key: LLM_ENDPOINT
+        value: https://api.groq.com/openai/v1
+      - key: LLM_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: EMBEDDING_MODEL
+        value: gemini/gemini-embedding-001
+      - key: EMBEDDING_DIMENSIONS
+        value: "768"
+      - key: EMBEDDING_API_KEY
+        sync: false
+      - key: COGNEE_SKIP_CONNECTION_TEST
+        value: "true"

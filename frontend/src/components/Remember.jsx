@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
+import { PageHeader, Callout, Toggle, Spinner, StatusResult, Icon } from './ui'
 
-export default function Remember({ callApi, loading, result, lastDataset, refreshDatasets, addSession }) {
+export default function Remember({ callApi, loading, result, lastDataset, addSession }) {
   const [text, setText] = useState('')
   const [dataset, setDataset] = useState(lastDataset || 'main_dataset')
   const [sessionId, setSessionId] = useState('')
@@ -36,82 +37,62 @@ export default function Remember({ callApi, loading, result, lastDataset, refres
 
   return (
     <div className="pillar">
-      <div className="pillar-header">
-        <span className="pillar-icon">R</span>
-        <div>
-          <h2>Remember</h2>
-          <p className="pillar-desc">Store data in Cognee's persistent memory</p>
-        </div>
-      </div>
+      <PageHeader icon="remember" title="Remember" desc="Store content in Cognee's persistent memory" />
 
       <form className="form" onSubmit={handleSubmit}>
         <div className="field">
-          <label>Content to remember</label>
+          <label htmlFor="content">Content</label>
           <textarea
+            id="content"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Paste text, notes, document content, or any information you want Cognee to remember..."
-            rows={6}
+            placeholder="Paste notes, documents or any information you want Cognee to remember…"
+            rows={8}
           />
+          <span className="field-foot">{text.length.toLocaleString()} / 100,000 characters</span>
         </div>
 
         <div className="row">
           <div className="field">
-            <label>Dataset name</label>
-            <input
-              value={dataset}
-              onChange={(e) => setDataset(e.target.value)}
-              placeholder="main_dataset"
-            />
+            <label htmlFor="dataset">Dataset</label>
+            <input id="dataset" value={dataset} onChange={(e) => setDataset(e.target.value)} placeholder="main_dataset" />
           </div>
           <div className="field">
-            <label>Session ID (auto-generated if empty)</label>
-            <input
-              value={sessionId}
-              onChange={(e) => setSessionId(e.target.value)}
-              placeholder="Leave empty for auto-generate"
-            />
+            <label htmlFor="sid">Session ID <span className="opt">optional</span></label>
+            <input id="sid" value={sessionId} onChange={(e) => setSessionId(e.target.value)} placeholder="Auto-generated if empty" />
           </div>
         </div>
 
-        <div className="field checkbox-row">
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={background}
-              onChange={(e) => setBackground(e.target.checked)}
-            />
-            <span>Run in background (recommended for large content)</span>
-          </label>
-          <span className="hint">Background mode returns instantly and processes asynchronously</span>
-        </div>
+        <Toggle
+          checked={background}
+          onChange={setBackground}
+          label="Process in background"
+          hint="Returns instantly and builds the graph asynchronously. Recommended for large content."
+        />
 
-        <button type="submit" className="btn primary" disabled={loading || !text.trim()}>
-          {loading ? 'Storing...' : 'Remember'}
-        </button>
+        <div className="actions">
+          <button type="submit" className="btn primary" disabled={loading || !text.trim()}>
+            {loading ? <><Spinner /> Storing…</> : <><Icon name="remember" size={15} /> Remember</>}
+          </button>
+        </div>
       </form>
 
       {result && (
-        <div className={`result ${result.status === 'error' ? 'error' : 'success'}`}>
-          <div className="result-header">
-            <span className="result-icon"></span>
-            <span className="result-status">{result.status}</span>
-          </div>
-          {result.session_id && (
-            <div className="session-id-banner">
-              <strong>Session ID:</strong> <code>{result.session_id}</code>
-              <span className="hint">Use this in Recall to query immediately</span>
+        <>
+          <StatusResult result={result} title={result.status === 'stored' ? 'Stored successfully' : undefined} />
+          {result.session_id && result.status !== 'error' && (
+            <div className="session-banner">
+              <span>Session ID</span>
+              <code>{result.session_id}</code>
+              <em>Pre-selected in Recall for instant answers</em>
             </div>
           )}
-          <pre className="result-body">{JSON.stringify(result, null, 2)}</pre>
-        </div>
+        </>
       )}
 
-      <div className="tip">
-        <strong>Speed tip:</strong> Data is stored in <strong>session memory</strong> (instant).
-        Switch to <strong>Recall</strong> — the session ID is already filled in for you.
-        Data also bridges to permanent memory in the background.
-      </div>
+      <Callout tone="tip">
+        Content lands in <strong>session memory</strong> first (instant recall) and is bridged to the permanent knowledge graph in the background.
+      </Callout>
     </div>
   )
 }

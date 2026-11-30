@@ -1,61 +1,42 @@
 import { useState, useEffect } from 'react'
+import { PageHeader, Callout, Spinner, StatusResult, Icon } from './ui'
 
-export default function Forget({ callApi, loading, result, datasets, lastDataset, setLastDataset, refreshDatasets }) {
+export default function Forget({ callApi, loading, result, datasets, lastDataset }) {
   const [dataset, setDataset] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
+  const [confirmText, setConfirmText] = useState('')
 
   useEffect(() => {
-    if (lastDataset) {
-      setDataset(lastDataset)
-    } else if (datasets.length > 0 && !dataset) {
-      setDataset(datasets[0].name)
-    }
+    if (dataset && datasets.some(d => d.name === dataset)) return
+    setDataset(lastDataset && datasets.some(d => d.name === lastDataset) ? lastDataset : (datasets[0]?.name || ''))
   }, [datasets, lastDataset])
 
-  useEffect(() => {
-    if (result?.status === 'deleted') {
-      refreshDatasets()
-      if (dataset === lastDataset) {
-        setLastDataset('')
-        localStorage.removeItem('cognee_last_dataset')
-      }
-    }
-  }, [result])
+  useEffect(() => { setConfirmText('') }, [dataset, result])
+
+  const canDelete = !!dataset && confirmText === dataset
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!confirmed || !dataset) return
-    callApi('forget', {
-      dataset_name: dataset,
-    })
+    if (!canDelete) return
+    callApi('forget', { dataset_name: dataset })
   }
 
   return (
     <div className="pillar">
-      <div className="pillar-header">
-        <span className="pillar-icon">X</span>
-        <div>
-          <h2>Forget</h2>
-          <p className="pillar-desc">Remove data from Cognee memory</p>
-        </div>
-      </div>
+      <PageHeader icon="forget" title="Forget" desc="Permanently remove data from memory" />
 
-      <div className="info-card warning">
-        <p>
-          <strong>Warning:</strong> This action permanently removes the dataset
-          and all its associated graph data, embeddings, and metadata.
-        </p>
-      </div>
+      <Callout tone="danger">
+        <strong>This cannot be undone.</strong> Deleting a dataset removes its graph data, embeddings and metadata.
+      </Callout>
 
       <form className="form" onSubmit={handleSubmit}>
         <div className="field">
           <label>Dataset to delete</label>
           {datasets.length === 0 ? (
-            <p className="empty-msg">No datasets available</p>
+            <div className="empty">No datasets available</div>
           ) : (
             <div className="radio-group">
               {datasets.map(d => (
-                <label key={d.id} className="radio-item">
+                <label key={d.id} className={`radio-item ${dataset === d.name ? 'selected' : ''}`}>
                   <input
                     type="radio"
                     name="forget-dataset"
@@ -63,6 +44,7 @@ export default function Forget({ callApi, loading, result, datasets, lastDataset
                     checked={dataset === d.name}
                     onChange={(e) => setDataset(e.target.value)}
                   />
+                  <Icon name="database" size={15} />
                   <span>{d.name}</span>
                 </label>
               ))}
@@ -70,35 +52,27 @@ export default function Forget({ callApi, loading, result, datasets, lastDataset
           )}
         </div>
 
-        <div className="field checkbox-row">
-          <label className="checkbox">
+        {dataset && (
+          <div className="field">
+            <label htmlFor="confirm">Type <code className="inline">{dataset}</code> to confirm</label>
             <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
+              id="confirm"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder={dataset}
+              autoComplete="off"
             />
-            <span>I understand this will permanently delete the dataset</span>
-          </label>
-        </div>
+          </div>
+        )}
 
-        <button
-          type="submit"
-          className="btn danger"
-          disabled={loading || !confirmed}
-        >
-          {loading ? 'Deleting...' : 'Forget Dataset'}
-        </button>
+        <div className="actions">
+          <button type="submit" className="btn danger" disabled={loading || !canDelete}>
+            {loading ? <><Spinner /> Deleting…</> : <><Icon name="forget" size={15} /> Forget dataset</>}
+          </button>
+        </div>
       </form>
 
-      {result && (
-        <div className={`result ${result.status === 'error' ? 'error' : 'success'}`}>
-          <div className="result-header">
-            <span className="result-icon"></span>
-            <span className="result-status">{result.message}</span>
-          </div>
-          <pre className="result-body">{JSON.stringify(result, null, 2)}</pre>
-        </div>
-      )}
+      <StatusResult result={result} />
     </div>
   )
 }

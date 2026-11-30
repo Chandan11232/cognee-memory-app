@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { PageHeader, Callout, Toggle, Spinner, StatusResult, Icon } from './ui'
 
 export default function Memify({ callApi, loading, result, datasets, lastDataset }) {
   const [dataset, setDataset] = useState(lastDataset || '')
@@ -22,59 +23,36 @@ export default function Memify({ callApi, loading, result, datasets, lastDataset
 
   return (
     <div className="pillar">
-      <div className="pillar-header">
-        <span className="pillar-icon">M</span>
-        <div>
-          <h2>Memify</h2>
-          <p className="pillar-desc">Enrich and improve the knowledge graph</p>
-        </div>
-      </div>
+      <PageHeader icon="memify" title="Memify" desc="Enrich and improve the knowledge graph" />
 
-      <div className="info-card">
-        <p>
-          <strong>Memify</strong> runs enrichment passes on your existing knowledge graph.
-          It extracts deeper entities, relationships, and consolidates information
-          for better recall quality.
-        </p>
-      </div>
+      <Callout>
+        Memify runs enrichment passes over an existing dataset: it extracts deeper entities and relationships and consolidates information for better recall quality.
+      </Callout>
 
       <form className="form" onSubmit={handleSubmit}>
         <div className="field">
-          <label>Dataset to enrich</label>
-          <select value={dataset} onChange={(e) => setDataset(e.target.value)}>
+          <label htmlFor="mds">Dataset to enrich</label>
+          <select id="mds" value={dataset} onChange={(e) => setDataset(e.target.value)}>
             {datasets.length === 0 && <option value="">No datasets available</option>}
-            {datasets.map(d => (
-              <option key={d.id} value={d.name}>{d.name}</option>
-            ))}
+            {datasets.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
           </select>
         </div>
 
-        <div className="field checkbox-row">
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={background}
-              onChange={(e) => setBackground(e.target.checked)}
-            />
-            <span>Run in background</span>
-          </label>
-          <span className="hint">Recommended — enrichment can take time on large graphs</span>
-        </div>
+        <Toggle
+          checked={background}
+          onChange={setBackground}
+          label="Run in background"
+          hint="Recommended — enrichment can take a while on large graphs."
+        />
 
-        <button type="submit" className="btn primary" disabled={loading}>
-          {loading ? 'Processing...' : 'Run Memify'}
-        </button>
+        <div className="actions">
+          <button type="submit" className="btn primary" disabled={loading || datasets.length === 0}>
+            {loading ? <><Spinner /> Processing…</> : <><Icon name="memify" size={15} /> Run Memify</>}
+          </button>
+        </div>
       </form>
 
-      {result && (
-        <div className={`result ${result.status === 'error' ? 'error' : 'success'}`}>
-          <div className="result-header">
-            <span className="result-icon"></span>
-            <span className="result-status">{result.message}</span>
-          </div>
-          <pre className="result-body">{JSON.stringify(result, null, 2)}</pre>
-        </div>
-      )}
+      <StatusResult result={result} />
     </div>
   )
 }

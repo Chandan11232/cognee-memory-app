@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react'
+import { PageHeader, Callout, Spinner, StatusResult, RawResponse, CopyButton, Icon } from './ui'
+
+const SOURCE_LABEL = { graph: 'Knowledge graph', session: 'Session memory' }
 
 export default function Recall({ callApi, loading, result, lastSessionId, datasets, lastDataset, setLastDataset, sessions, removeSession }) {
   const [query, setQuery] = useState('')
@@ -24,10 +27,6 @@ export default function Recall({ callApi, loading, result, lastSessionId, datase
     localStorage.setItem('cognee_last_dataset', val)
   }
 
-  const handleSessionSelect = (sid) => {
-    setSessionId(sid === sessionId ? '' : sid)
-  }
-
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!query.trim()) return
@@ -39,119 +38,105 @@ export default function Recall({ callApi, loading, result, lastSessionId, datase
     })
   }
 
-  const formatTime = (ts) => {
-    const d = new Date(ts)
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const onKeyDown = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') handleSubmit(e)
   }
+
+  const formatTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const isError = result?.status === 'error'
 
   return (
     <div className="pillar">
-      <div className="pillar-header">
-        <span className="pillar-icon">Q</span>
-        <div>
-          <h2>Recall</h2>
-          <p className="pillar-desc">Ask questions about your stored data</p>
-        </div>
-      </div>
+      <PageHeader icon="recall" title="Recall" desc="Ask questions about your stored knowledge" />
 
       <form className="form" onSubmit={handleSubmit}>
         <div className="field">
-          <label>Your question</label>
+          <label htmlFor="q">Question</label>
           <textarea
+            id="q"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask anything about the data you've stored..."
+            onKeyDown={onKeyDown}
+            placeholder="What would you like to know?"
             rows={3}
           />
+          <span className="field-foot">Press ⌘/Ctrl + Enter to ask</span>
         </div>
 
         <div className="field">
-          <label>Dataset</label>
-          <select value={dataset} onChange={handleDatasetChange}>
-            {datasets.length === 0 && <option value="">No datasets (use Remember first)</option>}
-            {datasets.map(d => (
-              <option key={d.id} value={d.name}>{d.name}</option>
-            ))}
+          <label htmlFor="ds">Dataset</label>
+          <select id="ds" value={dataset} onChange={handleDatasetChange}>
+            {datasets.length === 0 && <option value="">No datasets — use Remember first</option>}
+            {datasets.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
           </select>
         </div>
 
-        {sessions.length > 0 && (
-          <div className="field">
-            <label>Sessions (click to select for instant recall)</label>
+        <div className="field">
+          <label>Session <span className="opt">optional · select for instant recall</span></label>
+          {sessions.length === 0 ? (
+            <div className="empty">No sessions yet. Store something with Remember to create one.</div>
+          ) : (
             <div className="session-list">
               {sessions.map(s => (
                 <div
                   key={s.session_id}
+                  role="button"
+                  tabIndex={0}
                   className={`session-item ${sessionId === s.session_id ? 'active' : ''}`}
-                  onClick={() => handleSessionSelect(s.session_id)}
+                  onClick={() => setSessionId(s.session_id === sessionId ? '' : s.session_id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') setSessionId(s.session_id === sessionId ? '' : s.session_id) }}
                 >
-                  <div className="session-item-header">
-                    <span className="session-item-id">{s.session_id}</span>
-                    <span className="session-item-time">{formatTime(s.timestamp)}</span>
+                  <div className="session-top">
+                    <code>{s.session_id}</code>
+                    <span>{formatTime(s.timestamp)}</span>
                   </div>
-                  <div className="session-item-meta">
-                    <span className="session-item-dataset">{s.dataset_name}</span>
-                    {s.preview && <span className="session-item-preview">{s.preview}...</span>}
+                  <div className="session-meta">
+                    <b>{s.dataset_name}</b>
+                    {s.preview && <span>{s.preview}…</span>}
                   </div>
                   <button
                     type="button"
-                    className="session-item-remove"
+                    className="session-remove"
+                    aria-label="Remove session"
                     onClick={(e) => { e.stopPropagation(); removeSession(s.session_id) }}
                   >
-                    x
+                    <Icon name="x" size={13} />
                   </button>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {sessions.length === 0 && (
-          <div className="field">
-            <label>Session ID (optional)</label>
-            <input
-              value={sessionId}
-              onChange={(e) => setSessionId(e.target.value)}
-              placeholder="Use Remember with a session ID first"
-              disabled
-            />
-          </div>
-        )}
-
-        <button type="submit" className="btn primary" disabled={loading || !query.trim()}>
-          {loading ? 'Searching...' : 'Ask'}
-        </button>
+        <div className="actions">
+          <button type="submit" className="btn primary" disabled={loading || !query.trim()}>
+            {loading ? <><Spinner /> Searching…</> : <><Icon name="recall" size={15} /> Ask</>}
+          </button>
+        </div>
       </form>
 
-      {result && (
-        <div className={`result ${result.status === 'error' ? 'error' : 'success'}`}>
-          <div className="result-header">
-            <span className="result-icon"></span>
-            <span className="result-status">
-              {result.status === 'error' ? (result.message || result.answer) : result.source === 'graph' ? 'Answer (knowledge graph)' : result.source === 'session' ? 'Answer (session)' : ''}
-            </span>
+      {result && isError && <StatusResult result={{ ...result, message: result.message || result.answer }} />}
+
+      {result && !isError && (
+        <div className="result success answer">
+          <div className="result-head">
+            <Icon name="check" size={16} />
+            <span>Answer</span>
+            {SOURCE_LABEL[result.source] && <span className="badge">{SOURCE_LABEL[result.source]}</span>}
+            {result.answer && <span className="spacer"><CopyButton text={result.answer} /></span>}
           </div>
-          {result.answer && (
-            <div className="answer-box">{result.answer}</div>
-          )}
-          {result.detail && (
-            <p className="empty-msg" style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '8px' }}>{result.detail}</p>
-          )}
-          {!result.answer && result.status === 'empty' && (
-            <p className="empty-msg">{result.answer || result.message}</p>
-          )}
+          {result.answer
+            ? <div className="answer-body">{result.answer}</div>
+            : <div className="answer-body muted">{result.message || 'No relevant memories found.'}</div>}
+          {result.detail && <p className="result-msg danger-text">{result.detail}</p>}
           {result.source === 'session' && result.count > 0 && (
-            <div className="tip" style={{ margin: '12px', border: '1px solid var(--border)' }}>
-              <strong>Session recall:</strong> Using "{sessionId}". Data is in session cache.
-              Run Memify to enrich it into the knowledge graph for improved answers.
-            </div>
+            <p className="result-msg">Answered from session “{sessionId}”. Run Memify to enrich it into the knowledge graph for deeper answers.</p>
           )}
-          <details>
-            <summary>Raw response</summary>
-            <pre className="result-body">{JSON.stringify(result, null, 2)}</pre>
-          </details>
+          <RawResponse result={result} />
         </div>
       )}
+
+      {!result && <Callout>Select a session to query data instantly, or leave it empty to search the permanent knowledge graph.</Callout>}
     </div>
   )
 }

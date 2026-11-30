@@ -41,13 +41,24 @@ class CogneeClient:
         for attempt in range(max_retries):
             try:
                 full_model = os.environ["LLM_MODEL"]
-                api_model = full_model.removeprefix("openrouter/").removeprefix("openai/").removeprefix("gemini/").removeprefix("ollama/")
-                body = json.dumps({
+                # Strip only ONE leading provider prefix (litellm-style). Model IDs that
+                # themselves start with "openai/" (e.g. Groq's openai/gpt-oss-20b) stay intact.
+                api_model = full_model
+                for prefix in ("openrouter/", "openai/", "gemini/", "ollama/"):
+                    if full_model.startswith(prefix):
+                        api_model = full_model[len(prefix):]
+                        break
+                payload = {
                     "model": api_model,
                     "messages": [{"role": "user", "content": f"{system_prompt}\n\n{user_prompt}"}],
                     "temperature": 0.3,
-                    "max_tokens": 150,
-                }).encode()
+                    # Reasoning models spend part of this budget on hidden thinking,
+                    # so leave headroom or the visible answer comes back empty.
+                    "max_tokens": 1024,
+                }
+                if "gpt-oss" in api_model:
+                    payload["reasoning_effort"] = "low"
+                body = json.dumps(payload).encode()
                 req = Request(
                     f"{os.environ['LLM_ENDPOINT']}/chat/completions",
                     data=body,
@@ -59,7 +70,11 @@ class CogneeClient:
                 )
                 resp = await asyncio.get_event_loop().run_in_executor(None, lambda: urlopen(req))
                 data = json.loads(resp.read())
-                return data["choices"][0]["message"]["content"].strip(), None
+                choice = data["choices"][0]
+                content = (choice["message"].get("content") or "").strip()
+                if not content:
+                    return None, f"Model returned an empty answer (finish_reason={choice.get('finish_reason')}). Try a higher max_tokens or a non-reasoning model."
+                return content, None
             except Exception as e:
                 detail = str(e)
                 if hasattr(e, "read"):
